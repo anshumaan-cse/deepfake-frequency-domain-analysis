@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+
+# Environments
+.venv/
+venv/
+env/
+ENV/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Datasets (do NOT upload)
+data/real/
+data/fake/
+data/original_sequences/
+data/manipulated_sequences/
+data/*/original_sequences/
+data/*/manipulated_sequences/
+data/**/manipulated_sequences/
+
+# Generated results (CSVs and figures can be regenerated; not pushed)
+results/figures/*.png
+results/tables/*.csv
