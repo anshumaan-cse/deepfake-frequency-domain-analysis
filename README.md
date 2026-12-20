@@ -1,180 +1,129 @@
-# Frequency-Domain Analysis for Deepfake Detection Under Image Noise
+Frequency-Domain Deepfake and Morph Detection
 
-An experimental study that examines whether frequency-domain features can help distinguish
-REAL from DEEPFAKE images, and how this performance changes when images are deliberately
-degraded with Gaussian noise, Gaussian blur, and JPEG compression.
+A Streamlit web app that detects deepfaked and morphed face images using frequency-domain analysis (FFT and DCT) together with a CNN-based classifier. Upload a known-real reference image and a suspect image, and the app returns a verdict (GENUINE or MORPHED) along with the evidence behind it: spectra, band-energy deltas, forensic metric checks, and a region-level heatmap of the face.
 
-This repository contains a small, focused Python implementation for a B.Tech major project.
-The code uses classical FFT / DCT analysis and a Random Forest classifier. It does not
-contain deep learning, face recognition, or any pretrained model.
+The model was trained on ~140,000 images using Google Colab.
 
-## Project Overview
+Features
+Two scan modes: Single Image Scan and Reference Comparison Scan.
+Verdict with score and threshold: GENUINE or MORPHED, a score from 0 (genuine) to 1 (morphed), the decision threshold, and an auto-generated case ID (e.g. FF-20261220-0001).
+Identity verification: face similarity between reference and suspect using OpenCV SFace, shown against its own threshold.
+Region-level evidence: facial landmark mesh with a heatmap, and a table of evidence share and score drop for the right eye, left eye, mouth, nose, hairline/forehead, and both jawlines.
+Spectrum comparison: reference and suspect FFT spectra side by side, plus a radial power spectrum plot.
+Band energy deltas: low, mid, and high band energy for both images and the difference between them.
+Metric status table: eight forensic metrics checked against reference ranges, with flagged metrics listed first.
+Live progress view while the analysis runs.
+Report generation with a single click.
+Accepts JPG, JPEG, PNG, WEBP, BMP, TIF, and TIFF files up to 200 MB.
+How It Works
 
-The goal is to test a simple forensic-style hypothesis:
+When you click Run comparison, the app runs this pipeline:
 
-- Real and deepfake images have different statistical behaviour in the frequency domain.
-- Controlled image degradations affect this behaviour.
-- A simple classifier trained on these features can tell the two apart, with measurable
-  accuracy, precision, recall, F1-score, and ROC-AUC.
+Decoding both images
+Detecting and aligning faces
+Extracting the reference spectrum
+Extracting the suspect spectrum
+Verifying identity
+Comparing frequency signatures
+Running the pair classifier
+Calibrating the score and applying the threshold
+Compiling findings
 
-## Project Objectives
+Analysis pipeline
 
-1. Build a lightweight image-level pipeline for real-vs-deepfake classification.
-2. Apply 2D FFT and 2D DCT to extract frequency-domain descriptors.
-3. Run controlled experiments under clean, Gaussian-noise, blur, and JPEG conditions.
-4. Compare FFT-only, DCT-only, and FFT+DCT feature sets using a Random Forest.
-5. Produce reproducible tables and figures for an academic report.
+Manipulating an image (face swap, GAN generation, morphing, re-compression) leaves traces that are hard to see but measurable in the frequency domain: changed high-frequency energy, periodic spectral peaks from upsampling, altered noise residuals, and JPEG blocking or double-compression patterns. The app measures these and compares them against the real reference image.
 
-## Methodology
+Results and Output
+1. Verdict
 
-1. Load image frames from a FaceForensics++ style folder structure.
-2. Balance and split images source-wise (70% train / 30% test).
-3. Preprocess (grayscale, resize to 224x224, normalize).
-4. Generate four conditions per image: Clean, Gaussian Noise, Blur, JPEG.
-5. Extract statistical frequency features (mean, std, total energy, low/high energy, ratio).
-6. Train a Random Forest (200 trees, fixed random seed) for each combination.
-7. Evaluate with Accuracy, Precision, Recall, F1-Score, and ROC-AUC.
+The app shows the verdict, score, threshold, case ID, and a score bar from genuine to morphed. Identity similarity is shown below it (for example, 0.673 against a threshold of 0.363 using opencv-sface).
 
-## Dataset
+Verdict
 
-FaceForensics++ contains real source sequences and manipulated versions (DeepFakes,
-Face2Face, FaceSwap, NeuralTextures). For this image-based study you select frames from
-those sequences and place them under the local `data/` directory, either as:
+2. Region-level evidence
 
-```
-data/
-  real/
-  fake/
-```
+A facial landmark mesh and heatmap show which parts of the face drive the result. Each region gets an evidence share %, a score drop, and a flagged marker.
 
-or as the standard FaceForensics++ tree (e.g. `data/original_sequences/...`,
-`data/manipulated_sequences/...`). Use `scripts/prepare_dataset.py` to copy a balanced
-subset from a local FaceForensics++ copy. **No dataset is downloaded by this project.**
+Region	Meaning
+Eye region (right / left)	Area around each eye
+Mouth	Lips and surrounding area
+Hairline / forehead	Upper face boundary
+Nose	Nose and bridge
+Jawline (left / right)	Face contour
 
-## Technologies Used
+Region evidence
 
-- Python 3.10+
-- NumPy
-- OpenCV (cv2)
-- SciPy
-- Pandas
-- scikit-learn
-- Matplotlib
+3. FFT spectrum comparison
 
-## Project Structure
+The reference and suspect images are shown next to their FFT magnitude spectra, so differences in frequency structure are visible directly.
 
-```
-deepfake-frequency-domain-analysis/
-|-- README.md
-|-- requirements.txt
-|-- .gitignore
-|-- LICENSE
-|-- data/
-|   |-- README.md
-|-- src/
-|   |-- __init__.py
-|   |-- config.py
-|   |-- dataset.py
-|   |-- preprocessing.py
-|   |-- distortions.py
-|   |-- fft_analysis.py
-|   |-- dct_analysis.py
-|   |-- feature_extraction.py
-|   |-- classifier.py
-|   |-- evaluation.py
-|   |-- visualization.py
-|   |-- main.py
-|-- results/
-|   |-- README.md
-|   |-- figures/
-|   |-- tables/
-|-- scripts/
-|   |-- prepare_dataset.py
-|-- run_project.py
-```
+FFT comparison
 
-## Installation
+4. Radial power spectrum and band energy deltas
 
-```bash
-git clone https://github.com/<your-username>/deepfake-frequency-domain-analysis.git
+The radial power spectrum plots mean power (log scale) against radial frequency bin for both images. The band energy table lists the low, mid, and high band energy of the reference and suspect, the delta between them, and hf_lf_log (log ratio of high to low frequency energy).
+
+Radial spectrum and band deltas
+
+5. Metric status
+
+Each metric is compared with its reference range and marked PASS or FLAG. Flagged metrics are listed first. The delta column shows the difference from the reference image's value.
+
+Metric status
+
+Metric	What it measures
+band_high	Share of FFT energy in the high band
+res_std	Standard deviation of the high-pass noise residual
+band_hf_lf_log	Log ratio of high vs low band FFT energy
+dct_blocking_score	8px JPEG blocking-grid score
+dct_double_jpeg_score	Histogram periodicity of the first AC DCT coefficients
+peak_count	Periodic spectral peaks above median + k·MAD (GAN upsampling grids)
+spectral_flatness	Flatness of the power spectrum
+spectral_slope	Slope of the log-log radial power spectral density
+
+The footer of the app shows the model version, backend, and training time (e.g. model v3.0.0 (cnn backend) · trained 2026-11-20).
+
+Model and Training
+Classifier: CNN backend (model v3.0.0), run as a pair classifier on the reference and suspect.
+Forensic features: FFT band energies, radial power spectrum statistics, noise residual statistics, DCT blocking and double-JPEG scores, and spectral peak counts.
+Identity check: OpenCV SFace.
+Training: ~140,000 images on Google Colab.
+The score is calibrated, then compared against a decision threshold to produce the verdict.
+Installation
+bash
+git clone https://github.com/anshumaan-cse/deepfake-frequency-domain-analysis.git
 cd deepfake-frequency-domain-analysis
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS / Linux: source .venv/bin/activate
 pip install -r requirements.txt
-```
 
-## Dataset Setup
+Requires Python 3.10+. Place the trained model files in the models/ folder.
 
-Place your image frames in one of the supported layouts under the local `data/` folder:
+Usage
+bash
+streamlit run app.py
 
-```
-data/real/
-data/fake/
-```
+Then open http://localhost:8501 and:
 
-If you only have a full FaceForensics++ tree, copy a balanced subset with:
+Choose Reference Comparison Scan (or Single Image Scan).
+Upload the real reference image and the suspect image.
+Click Run comparison.
+Review the verdict, region evidence, spectra, and metric table.
+Click Generate report to export the findings.
+Project Structure
+deepfake-frequency-domain-analysis/
+|-- app.py              # Streamlit app
+|-- requirements.txt
+|-- README.md
+|-- LICENSE
+|-- models/             # trained model files
+|-- assets/             # screenshots used in this README
+Limitations
+Results are decision support for a human reviewer, not forensic proof.
+Differences in lighting, pose, camera, or compression between the reference and suspect images can affect frequency metrics.
+The decision threshold controls the balance between false positives and false negatives.
+New generation methods not seen in training, such as newer diffusion models, may not be detected.
+License
 
-```bash
-python scripts/prepare_dataset.py --source /path/to/faceforensicspp --out data --n 500
-```
-
-If the dataset is missing, the program prints a clear instruction and exits.
-
-## Running the Project
-
-```bash
-python run_project.py
-```
-
-Expected terminal output (simplified):
-
-```
-Loading dataset...
-Preprocessing images...
-Creating distortions...
-Extracting FFT features...
-Extracting DCT features...
-Training classifier (Random Forest)...
-Evaluating model...
-Saving results...
-Done.
-```
-
-## Output
-
-- `results/tables/final_comparison.csv` — metrics for every experimental combination.
-- `results/tables/train_features.csv`, `test_features.csv` — extracted feature tables.
-- `results/figures/01_real_vs_deepfake.png`
-- `results/figures/02_fft_dct_spectra_pair.png`
-- `results/figures/03_clean_vs_distortions.png`
-- `results/figures/04_accuracy_comparison.png`
-- `results/figures/05_f1score_comparison.png`
-- `results/figures/06_performance_under_distortion.png`
-- `results/figures/07_confusion_matrix.png`
-- `results/figures/08_roc_curve.png`
-
-All numbers in CSVs come from the actual run of the script on your machine.
-
-## Evaluation Metrics
-
-- **Accuracy** — overall fraction of correctly classified images.
-- **Precision** — among predicted deepfakes, how many are truly deepfake.
-- **Recall** — among true deepfakes, how many we detect.
-- **F1-Score** — harmonic mean of Precision and Recall.
-- **ROC-AUC** — separation quality across thresholds.
-
-## Limitations
-
-- Frequency-domain features are a weak signal against modern diffusion-based generators.
-- Image-level models ignore temporal cues that could help in video-only settings.
-- The split relies on filename/source id whenever possible; if filenames do not encode
-  source sequences, the split is done at the image level and leakage risk should be
-  acknowledged.
-- Fixed distortion parameters may not match the noise profiles of real-world pipelines.
-
-## Reproducibility
-
-- `RANDOM_STATE = 42` in `src/config.py`.
-- Distortion parameters (noise std, blur kernel, JPEG quality) are fixed in `config.py`.
-- A second user can clone the repo, install requirements, and rerun the experiment.
+Released under the MIT License.
